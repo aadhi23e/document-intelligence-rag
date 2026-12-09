@@ -1,0 +1,54 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE and editor
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Uploads and private documents
+backend/uploads/
+*.pdf
+
+# Embedding model cache
+models/
+.cache/
+.cache_huggingface/
+
+# Vector database
+chroma_data/
+chroma_db/
+backend/chroma_data/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Test coverage
+.coverage
+htmlcov/
+
+# Temporary files
+*.tmp
+*.bak

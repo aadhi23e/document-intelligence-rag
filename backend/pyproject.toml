@@ -1,0 +1,50 @@
+[project]
+name = "document-intelligence-rag"
+version = "0.1.0"
+description = "A document intelligence application using Retrieval-Augmented Generation."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi[standard]",
+    "pydantic-settings",
+    "pymupdf",
+    "sentence-transformers",
+    "chromadb",
+    "google-genai",
+    "python-multipart",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "httpx",
+    "ruff",
+    "mypy",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.14"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+check_untyped_defs = true
