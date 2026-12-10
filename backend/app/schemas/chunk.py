@@ -13,3 +13,15 @@ class DocumentChunk(BaseModel):
     text: str = Field(min_length=1)
 
     model_config = ConfigDict(frozen=True)
+
+
+class PaginatedDocumentChunks(BaseModel):
+    """A paginated collection of chunks belonging to a document."""
+
+    items: list[DocumentChunk]
+    total: int = Field(ge=0)
+    page: int = Field(ge=1)
+    page_size: int = Field(ge=1)
+    total_pages: int = Field(ge=0)
+    has_next: bool
+    has_previous: bool

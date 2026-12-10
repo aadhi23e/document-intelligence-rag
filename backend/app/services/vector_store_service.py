@@ -198,3 +198,52 @@ class VectorStoreService:
         )
 
         return retrieved
+
+    def get_document_chunks(self, document_id: UUID) -> list[DocumentChunk]:
+        """Retrieve all chunks belonging to a document in chunk order."""
+
+        logger.info(
+            "document_chunks_retrieval_started document_id=%s",
+            document_id,
+        )
+
+        results = self.collection.get(
+            where={"document_id": str(document_id)},
+            include=["documents", "metadatas"],
+        )
+
+        ids = results["ids"]
+        documents = results["documents"] or []
+        metadatas = results["metadatas"] or []
+
+        chunks: list[DocumentChunk] = []
+
+        for chunk_id, text, metadata in zip(
+            ids,
+            documents,
+            metadatas,
+            strict=False,
+        ):
+            if text is None or metadata is None:
+                continue
+
+            chunks.append(
+                DocumentChunk(
+                    chunk_id=chunk_id,
+                    document_id=UUID(str(metadata["document_id"])),
+                    chunk_index=int(metadata["chunk_index"]),
+                    page_number=int(metadata["page_number"]),
+                    text=text,
+                )
+            )
+
+        # ChromaDB does not guarantee the order we need for display.
+        chunks.sort(key=lambda chunk: chunk.chunk_index)
+
+        logger.info(
+            "document_chunks_retrieval_completed document_id=%s chunk_count=%s",
+            document_id,
+            len(chunks),
+        )
+
+        return chunks

@@ -1,12 +1,14 @@
 from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, File, Request, UploadFile
+from fastapi import APIRouter, File, Query, Request, UploadFile
 from fastapi.responses import Response
 
 from app.core.config import Settings
 from app.schemas.document import DocumentResponse, PageContent
 from app.services.document_service import DocumentService
+
+from app.schemas.chunk import PaginatedDocumentChunks
 
 router = APIRouter()
 
@@ -82,3 +84,22 @@ def delete_document(
     get_document_service(request).delete_document(document_id)
 
     return Response(status_code=204)
+
+
+@router.get(
+    "/documents/{document_id}/chunks",
+    response_model=PaginatedDocumentChunks,
+)
+def get_document_chunks(
+    document_id: UUID,
+    request: Request,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 10,
+) -> PaginatedDocumentChunks:
+    """Return paginated chunks for a document."""
+
+    return get_document_service(request).get_document_chunks(
+        document_id=document_id,
+        page=page,
+        page_size=page_size,
+    )

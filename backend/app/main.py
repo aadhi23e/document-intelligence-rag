@@ -113,7 +113,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return response
 
-
     logger.info("Initializing document repository")
 
     repository = DocumentRepository(application_settings.database_path)

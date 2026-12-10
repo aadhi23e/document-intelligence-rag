@@ -16,6 +16,7 @@ from app.services.chunking_service import chunk_document
 from app.services.embedding_service import EmbeddingService
 from app.services.pdf_service import extract_pdf_text
 from app.services.vector_store_service import VectorStoreService
+from app.schemas.chunk import PaginatedDocumentChunks
 
 logger = logging.getLogger(__name__)
 
@@ -345,6 +346,54 @@ class DocumentService:
             len(pages),
         )
         return pages
+
+    def get_document_chunks(
+        self,
+        document_id: UUID,
+        page: int,
+        page_size: int,
+    ) -> PaginatedDocumentChunks:
+        """Return paginated chunks for an existing document."""
+
+        if page < 1:
+            raise ValueError("Page must be greater than or equal to 1.")
+
+        if page_size < 1:
+            raise ValueError("Page size must be greater than or equal to 1.")
+
+        # Ensure the requested document exists in SQLite.
+        self.get_document(document_id)
+
+        # Retrieve and sort all matching chunks from ChromaDB.
+        chunks = self.vector_store_service.get_document_chunks(document_id)
+
+        total = len(chunks)
+        total_pages = (total + page_size - 1) // page_size
+
+        start = (page - 1) * page_size
+        end = start + page_size
+
+        items = chunks[start:end]
+
+        logger.info(
+            "document_chunks_page_retrieved document_id=%s "
+            "page=%s page_size=%s total=%s returned=%s",
+            document_id,
+            page,
+            page_size,
+            total,
+            len(items),
+        )
+
+        return PaginatedDocumentChunks(
+            items=items,
+            total=total,
+            page=page,
+            page_size=page_size,
+            total_pages=total_pages,
+            has_next=page < total_pages,
+            has_previous=page > 1 and total > 0,
+        )
 
     def delete_document(self, document_id: UUID) -> None:
         """Delete document metadata, vectors, and its original PDF."""
