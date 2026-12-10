@@ -178,3 +178,110 @@ def test_vector_store_persists_data(tmp_path) -> None:
     )
 
     assert second_store.count() == 2
+
+
+from uuid import uuid4
+
+from app.schemas.chunk import DocumentChunk
+from app.services.vector_store_service import VectorStoreService
+
+
+def test_search_returns_similar_chunks(tmp_path) -> None:
+    store = VectorStoreService(
+        persist_dir=tmp_path / "chroma",
+        collection_name="search_test",
+    )
+
+    document_id = uuid4()
+
+    chunks = [
+        DocumentChunk(
+            chunk_id=f"{document_id}:0",
+            document_id=document_id,
+            chunk_index=0,
+            page_number=1,
+            text="Artificial intelligence and machine learning.",
+        ),
+        DocumentChunk(
+            chunk_id=f"{document_id}:1",
+            document_id=document_id,
+            chunk_index=1,
+            page_number=2,
+            text="Cooking recipes and ingredients.",
+        ),
+    ]
+
+    embeddings = [
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+    ]
+
+    store.add_chunks(chunks, embeddings)
+
+    results = store.search(
+        query_embedding=[1.0, 0.0, 0.0],
+        top_k=2,
+    )
+
+    assert len(results) == 2
+    assert results[0]["chunk_id"] == f"{document_id}:0"
+    assert results[0]["page_number"] == 1
+    assert results[0]["similarity"] > results[1]["similarity"]
+
+
+def test_search_filters_by_document_id(tmp_path) -> None:
+    store = VectorStoreService(
+        persist_dir=tmp_path / "chroma",
+        collection_name="filter_test",
+    )
+
+    first_document_id = uuid4()
+    second_document_id = uuid4()
+
+    chunks = [
+        DocumentChunk(
+            chunk_id=f"{first_document_id}:0",
+            document_id=first_document_id,
+            chunk_index=0,
+            page_number=1,
+            text="First document content.",
+        ),
+        DocumentChunk(
+            chunk_id=f"{second_document_id}:0",
+            document_id=second_document_id,
+            chunk_index=0,
+            page_number=1,
+            text="Second document content.",
+        ),
+    ]
+
+    store.add_chunks(
+        chunks,
+        [
+            [1.0, 0.0, 0.0],
+            [0.9, 0.1, 0.0],
+        ],
+    )
+
+    results = store.search(
+        query_embedding=[1.0, 0.0, 0.0],
+        top_k=5,
+        document_id=second_document_id,
+    )
+
+    assert len(results) == 1
+    assert results[0]["document_id"] == str(second_document_id)
+
+
+def test_search_returns_empty_for_empty_collection(tmp_path) -> None:
+    store = VectorStoreService(
+        persist_dir=tmp_path / "chroma",
+        collection_name="empty_search_test",
+    )
+
+    results = store.search(
+        query_embedding=[1.0, 0.0, 0.0],
+        top_k=5,
+    )
+
+    assert results == []

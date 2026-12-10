@@ -114,3 +114,87 @@ class VectorStoreService:
         """Return the number of stored vectors."""
 
         return int(self.collection.count())
+
+    def search(
+        self,
+        query_embedding: list[float],
+        top_k: int = 5,
+        document_id: UUID | None = None,
+    ) -> list[dict[str, object]]:
+        """Find the most similar chunks in the vector collection."""
+
+        if not query_embedding:
+            raise ValueError("Query embedding cannot be empty.")
+
+        if top_k <= 0:
+            raise ValueError("top_k must be greater than zero.")
+
+        where = {"document_id": str(document_id)} if document_id is not None else None
+
+        available_count = self.collection.count()
+
+        if available_count == 0:
+            logger.info(
+                "vector_search_completed result_count=0 reason=empty_collection"
+            )
+            return []
+
+        result_limit = min(top_k, available_count)
+
+        logger.info(
+            "vector_search_started top_k=%s document_filter=%s",
+            result_limit,
+            document_id is not None,
+        )
+
+        query_arguments: dict[str, object] = {
+            "query_embeddings": [query_embedding],
+            "n_results": result_limit,
+            "include": ["documents", "metadatas", "distances"],
+        }
+
+        if where is not None:
+            query_arguments["where"] = where
+
+        results = self.collection.query(
+            query_embeddings=[query_embedding],
+            n_results=result_limit,
+            where=where,
+            include=["documents", "metadatas", "distances"],
+        )
+
+        ids = results["ids"][0]
+        documents = results["documents"][0]
+        metadatas = results["metadatas"][0]
+        distances = results["distances"][0]
+
+        retrieved: list[dict[str, object]] = []
+
+        for chunk_id, text, metadata, distance in zip(
+            ids,
+            documents or [],
+            metadatas or [],
+            distances or [],
+            strict=False,
+        ):
+            if text is None or metadata is None or distance is None:
+                continue
+
+            retrieved.append(
+                {
+                    "chunk_id": chunk_id,
+                    "document_id": str(metadata["document_id"]),
+                    "chunk_index": int(metadata["chunk_index"]),
+                    "page_number": int(metadata["page_number"]),
+                    "text": text,
+                    "distance": float(distance),
+                    "similarity": 1.0 - float(distance),
+                }
+            )
+
+        logger.info(
+            "vector_search_completed result_count=%s",
+            len(retrieved),
+        )
+
+        return retrieved

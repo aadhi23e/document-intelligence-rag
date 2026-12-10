@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
-from app.api.routes import documents, health
+from app.api.routes import documents, health, search
 from app.core.config import Settings, get_settings
 from app.core.exception_handlers import app_exception_handler
 from app.core.exceptions import AppException
@@ -17,6 +17,7 @@ from app.services.document_service import DocumentService
 
 from app.services.embedding_service import EmbeddingService
 from app.services.vector_store_service import VectorStoreService
+from app.services.retrieval_service import RetrievalService
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +137,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         embedding_service=embedding_service,
         vector_store_service=vector_store_service,
     )
+    
+    logger.info("Initializing retrieval service")
+
+    application.state.retrieval_service = RetrievalService(
+        embedding_service=embedding_service,
+        vector_store_service=vector_store_service,
+    )
 
     application.add_exception_handler(
         AppException,
@@ -152,6 +160,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         documents.router,
         prefix=application_settings.api_v1_prefix,
         tags=["Documents"],
+    )
+
+    application.include_router(
+        search.router,
+        prefix=application_settings.api_v1_prefix,
+        tags=["Search"],
     )
 
     logger.info("Application initialization completed")
