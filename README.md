@@ -133,7 +133,7 @@ npm install
 
 Create a `.env` file in the backend directory.
 
-Configure the required environment variables using `.env.example` as a reference.
+Configure the required environment variables using [backend/.env.example](backend/.env.example) as a reference.
 
 Never commit API keys or other secrets.
 
