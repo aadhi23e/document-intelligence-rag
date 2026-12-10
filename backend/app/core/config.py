@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_device: Literal["auto", "cuda", "cpu"] = "auto"
     embedding_batch_size: int = Field(default=16, gt=0)
-    
+
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     max_upload_size_bytes: int = Field(
