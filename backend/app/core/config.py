@@ -19,9 +19,6 @@ class Settings(BaseSettings):
     database_path: Path = Path("data/documents.db")
     upload_dir: Path = Path("data/uploads")
 
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
-    allowed_hosts: list[str] = Field(default_factory=lambda: ["*"])
-
     # Document chunking
     chunk_size_words: int = Field(default=500, gt=0)
     chunk_overlap_words: int = Field(default=75, ge=0)
@@ -30,6 +27,13 @@ class Settings(BaseSettings):
     embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_device: Literal["auto", "cuda", "cpu"] = "auto"
     embedding_batch_size: int = Field(default=16, gt=0)
+
+    # Vector database
+    chroma_persist_dir: Path = Path("data/chroma")
+    chroma_collection_name: str = "document_chunks"
+
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    allowed_hosts: list[str] = Field(default_factory=lambda: ["*"])
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
