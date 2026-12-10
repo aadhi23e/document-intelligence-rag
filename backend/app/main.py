@@ -19,6 +19,11 @@ from app.services.embedding_service import EmbeddingService
 from app.services.vector_store_service import VectorStoreService
 from app.services.retrieval_service import RetrievalService
 
+from app.api.routes import chat
+from app.services.chat_service import ChatService
+from app.services.generation_service import GeminiGenerationService
+from app.services.prompt_service import PromptService
+
 logger = logging.getLogger(__name__)
 
 
@@ -108,10 +113,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return response
 
+
     logger.info("Initializing document repository")
 
     repository = DocumentRepository(application_settings.database_path)
     repository.initialize()
+
+    application.state.document_repository = repository
 
     logger.info("Initializing embedding service")
 
@@ -128,6 +136,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         collection_name=application_settings.chroma_collection_name,
     )
 
+    logger.info("Initializing document service")
+
     application.state.document_service = DocumentService(
         repository=repository,
         upload_dir=application_settings.upload_dir,
@@ -137,7 +147,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         embedding_service=embedding_service,
         vector_store_service=vector_store_service,
     )
-    
+
+    logger.info("Initializing retrieval service")
+
+    application.state.retrieval_service = RetrievalService(
+        embedding_service=embedding_service,
+        vector_store_service=vector_store_service,
+    )
+
+    logger.info("Initializing Gemini generation service")
+
+    generation_service = GeminiGenerationService(application_settings)
+
+    logger.info("Initializing RAG chat service")
+
+    application.state.chat_service = ChatService(
+        retrieval_service=application.state.retrieval_service,
+        generation_service=generation_service,
+        prompt_service=PromptService(),
+        document_repository=repository,
+    )
+
     logger.info("Initializing retrieval service")
 
     application.state.retrieval_service = RetrievalService(
@@ -166,6 +196,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         search.router,
         prefix=application_settings.api_v1_prefix,
         tags=["Search"],
+    )
+
+    application.include_router(
+        chat.router,
+        prefix=application_settings.api_v1_prefix,
+        tags=["Chat"],
     )
 
     logger.info("Application initialization completed")

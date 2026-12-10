@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -41,6 +41,11 @@ class Settings(BaseSettings):
         default=20 * 1024 * 1024,
         gt=0,
     )
+
+    # Gemini generation
+    gemini_api_key: SecretStr | None = None
+    gemini_model_name: str = "gemini-2.5-flash"
+    gemini_max_output_tokens: int = Field(default=1200, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=".env",
