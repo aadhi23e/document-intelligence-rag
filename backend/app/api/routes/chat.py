@@ -1,3 +1,5 @@
+
+import logging
 from typing import cast
 
 from fastapi import APIRouter, HTTPException, Request
@@ -9,38 +11,44 @@ from app.services.generation_service import (
     GenerationNotConfiguredError,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 
 @router.post("/chat", response_model=ChatResponse)
-def chat_documents(
+def chat(
     payload: ChatRequest,
     request: Request,
 ) -> ChatResponse:
-    chat_service = cast(
-        ChatService,
-        request.app.state.chat_service,
-    )
+    service = cast(ChatService, request.app.state.chat_service)
+
+    request_id = getattr(request.state, "request_id", None)
 
     try:
-        return chat_service.answer(
+        return service.answer(
             query=payload.query,
             top_k=payload.top_k,
             document_id=payload.document_id,
+            request_id=request_id,
         )
+
     except GenerationNotConfiguredError as exc:
+        logger.error(
+            "chat_generation_not_configured request_id=%s",
+            request_id,
+        )
         raise HTTPException(
             status_code=503,
-            detail={
-                "code": "GENERATION_NOT_CONFIGURED",
-                "message": "Configure GEMINI_API_KEY to use document chat.",
-            },
+            detail="Answer generation is not configured.",
         ) from exc
+
     except GenerationError as exc:
+        logger.error(
+            "chat_generation_error request_id=%s",
+            request_id,
+        )
         raise HTTPException(
             status_code=502,
-            detail={
-                "code": "GENERATION_FAILED",
-                "message": "The answer generation service failed.",
-            },
+            detail="The answer generation provider failed.",
         ) from exc

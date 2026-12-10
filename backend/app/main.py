@@ -1,3 +1,4 @@
+
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -34,7 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-        """Initialize application services and manage their lifecycle."""
+        """Initialize shared services and manage application lifecycle."""
 
         logger.info(
             "application_startup_started name=%s version=%s environment=%s",
@@ -60,7 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             batch_size=application_settings.embedding_batch_size,
         )
 
-        # 3. Initialize vector store.
+        # 3. Initialize shared vector store.
         logger.info("vector_store_initialization_started")
 
         vector_store_service = VectorStoreService(
@@ -79,7 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             vector_store_service=vector_store_service,
         )
 
-        # 5. Initialize retrieval service.
+        # 5. Initialize retrieval service using shared instances.
         retrieval_service = RetrievalService(
             embedding_service=embedding_service,
             vector_store_service=vector_store_service,
@@ -87,20 +88,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         # 6. Initialize prompt and generation services.
         prompt_service = PromptService()
+
         generation_service = GeminiGenerationService(
             application_settings,
         )
 
-        # 7. Initialize chat service.
+        # 7. Initialize chat service using existing instances.
         chat_service = ChatService(
             retrieval_service=retrieval_service,
+            document_repository=repository,
             generation_service=generation_service,
             prompt_service=prompt_service,
-            document_repository=repository,
-            min_retrieval_similarity=(application_settings.min_retrieval_similarity),
+            min_retrieval_similarity=(
+                application_settings.min_retrieval_similarity
+            ),
+            embedding_model_name=application_settings.embedding_model_name,
         )
 
-        # Expose initialized services to routes.
+        # 8. Expose shared instances to API routes.
         application.state.settings = application_settings
         application.state.document_repository = repository
         application.state.embedding_service = embedding_service
@@ -118,8 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             logger.info("application_shutdown_started")
 
-            # Add explicit cleanup here if future services acquire
-            # resources that require closing.
+            # Add explicit cleanup when services acquire resources
+            # that expose a supported close operation.
 
             logger.info("application_shutdown_completed")
 
@@ -127,7 +132,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title=application_settings.app_name,
         version=application_settings.app_version,
         description=(
-            "A document intelligence application using Retrieval-Augmented Generation."
+            "A document intelligence application using "
+            "Retrieval-Augmented Generation."
         ),
         lifespan=lifespan,
     )
@@ -160,7 +166,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             duration_ms = (perf_counter() - start_time) * 1000
 
             logger.exception(
-                "request_failed method=%s path=%s request_id=%s duration_ms=%.2f",
+                "request_failed method=%s path=%s "
+                "request_id=%s duration_ms=%.2f",
                 request.method,
                 request.url.path,
                 request_id,

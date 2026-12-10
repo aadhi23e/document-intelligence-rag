@@ -1,8 +1,11 @@
 import logging
 from pathlib import Path
 from uuid import UUID
+from collections.abc import Mapping
 
 import chromadb
+import numpy as np
+from chromadb.api.types import Where
 
 from app.schemas.chunk import DocumentChunk
 
@@ -43,6 +46,31 @@ class VectorStoreService:
             self.collection.count(),
         )
 
+    @staticmethod
+    def _document_filter(document_id: UUID) -> Where:
+        """Build a ChromaDB metadata filter for a document."""
+        return {"document_id": str(document_id)}
+
+    @staticmethod
+    def _metadata_int(metadata: Mapping[str, object], key: str) -> int:
+        """Read and validate an integer metadata value."""
+        value = metadata.get(key)
+
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"Invalid integer metadata value for '{key}'.")
+
+        return int(value)
+
+    @staticmethod
+    def _metadata_string(metadata: Mapping[str, object], key: str) -> str:
+        """Read and validate a string metadata value."""
+        value = metadata.get(key)
+
+        if not isinstance(value, str):
+            raise ValueError(f"Invalid string metadata value for '{key}'.")
+
+        return value
+
     def add_chunks(
         self,
         chunks: list[DocumentChunk],
@@ -73,9 +101,11 @@ class VectorStoreService:
             len(embeddings[0]),
         )
 
+        embedding_array = np.asarray(embeddings, dtype=np.float32)
+
         self.collection.upsert(
             ids=[chunk.chunk_id for chunk in chunks],
-            embeddings=embeddings,
+            embeddings=embedding_array,
             documents=[chunk.text for chunk in chunks],
             metadatas=[
                 {
@@ -102,7 +132,7 @@ class VectorStoreService:
         )
 
         self.collection.delete(
-            where={"document_id": str(document_id)},
+            where=self._document_filter(document_id),
         )
 
         logger.info(
@@ -129,7 +159,9 @@ class VectorStoreService:
         if top_k <= 0:
             raise ValueError("top_k must be greater than zero.")
 
-        where = {"document_id": str(document_id)} if document_id is not None else None
+        where: Where | None = (
+            self._document_filter(document_id) if document_id is not None else None
+        )
 
         available_count = self.collection.count()
 
@@ -147,21 +179,25 @@ class VectorStoreService:
             document_id is not None,
         )
 
-        query_arguments: dict[str, object] = {
-            "query_embeddings": [query_embedding],
-            "n_results": result_limit,
-            "include": ["documents", "metadatas", "distances"],
-        }
-
-        if where is not None:
-            query_arguments["where"] = where
+        query_array = np.asarray(
+            [query_embedding],
+            dtype=np.float32,
+        )
 
         results = self.collection.query(
-            query_embeddings=[query_embedding],
+            query_embeddings=query_array,
             n_results=result_limit,
             where=where,
             include=["documents", "metadatas", "distances"],
         )
+
+        if (
+            not results["ids"]
+            or results["documents"] is None
+            or results["metadatas"] is None
+            or results["distances"] is None
+        ):
+            return []
 
         ids = results["ids"][0]
         documents = results["documents"][0]
@@ -172,20 +208,31 @@ class VectorStoreService:
 
         for chunk_id, text, metadata, distance in zip(
             ids,
-            documents or [],
-            metadatas or [],
-            distances or [],
+            documents,
+            metadatas,
+            distances,
             strict=False,
         ):
             if text is None or metadata is None or distance is None:
                 continue
 
+            metadata_dict = dict(metadata)
+
             retrieved.append(
                 {
                     "chunk_id": chunk_id,
-                    "document_id": str(metadata["document_id"]),
-                    "chunk_index": int(metadata["chunk_index"]),
-                    "page_number": int(metadata["page_number"]),
+                    "document_id": self._metadata_string(
+                        metadata_dict,
+                        "document_id",
+                    ),
+                    "chunk_index": self._metadata_int(
+                        metadata_dict,
+                        "chunk_index",
+                    ),
+                    "page_number": self._metadata_int(
+                        metadata_dict,
+                        "page_number",
+                    ),
                     "text": text,
                     "distance": float(distance),
                     "similarity": 1.0 - float(distance),
@@ -208,18 +255,17 @@ class VectorStoreService:
         )
 
         results = self.collection.get(
-            where={"document_id": str(document_id)},
+            where=self._document_filter(document_id),
             include=["documents", "metadatas"],
         )
 
-        ids = results["ids"]
         documents = results["documents"] or []
         metadatas = results["metadatas"] or []
 
         chunks: list[DocumentChunk] = []
 
         for chunk_id, text, metadata in zip(
-            ids,
+            results["ids"],
             documents,
             metadatas,
             strict=False,
@@ -227,12 +273,22 @@ class VectorStoreService:
             if text is None or metadata is None:
                 continue
 
+            metadata_dict = dict(metadata)
+
             chunks.append(
                 DocumentChunk(
                     chunk_id=chunk_id,
-                    document_id=UUID(str(metadata["document_id"])),
-                    chunk_index=int(metadata["chunk_index"]),
-                    page_number=int(metadata["page_number"]),
+                    document_id=UUID(
+                        self._metadata_string(metadata_dict, "document_id")
+                    ),
+                    chunk_index=self._metadata_int(
+                        metadata_dict,
+                        "chunk_index",
+                    ),
+                    page_number=self._metadata_int(
+                        metadata_dict,
+                        "page_number",
+                    ),
                     text=text,
                 )
             )
