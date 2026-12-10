@@ -1,10 +1,9 @@
 from pathlib import Path
 from unittest.mock import MagicMock
-from uuid import UUID
 
 import pytest
-from app.core.exceptions import AppException
 
+from app.core.exceptions import AppException
 from app.schemas.document import PageContent
 from app.services import document_service as document_service_module
 from app.services.document_service import DocumentService

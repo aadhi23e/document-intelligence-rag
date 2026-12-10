@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import UUID, uuid4
 from unittest.mock import Mock
+from uuid import UUID, uuid4
 
 import pytest
 

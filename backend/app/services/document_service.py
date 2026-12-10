@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 from app.core.exceptions import AppException
 from app.repositories.document_repository import DocumentRepository
-from app.schemas.chunk import DocumentChunk
+from app.schemas.chunk import DocumentChunk, PaginatedDocumentChunks
 from app.schemas.document import (
     DocumentResponse,
     DocumentStatus,
@@ -16,7 +16,6 @@ from app.services.chunking_service import chunk_document
 from app.services.embedding_service import EmbeddingService
 from app.services.pdf_service import extract_pdf_text
 from app.services.vector_store_service import VectorStoreService
-from app.schemas.chunk import PaginatedDocumentChunks
 
 logger = logging.getLogger(__name__)
 

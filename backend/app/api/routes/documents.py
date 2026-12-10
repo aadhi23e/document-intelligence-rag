@@ -5,10 +5,9 @@ from fastapi import APIRouter, File, Query, Request, UploadFile
 from fastapi.responses import Response
 
 from app.core.config import Settings
+from app.schemas.chunk import PaginatedDocumentChunks
 from app.schemas.document import DocumentResponse, PageContent
 from app.services.document_service import DocumentService
-
-from app.schemas.chunk import PaginatedDocumentChunks
 
 router = APIRouter()
 

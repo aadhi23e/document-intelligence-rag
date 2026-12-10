@@ -180,12 +180,6 @@ def test_vector_store_persists_data(tmp_path) -> None:
     assert second_store.count() == 2
 
 
-from uuid import uuid4
-
-from app.schemas.chunk import DocumentChunk
-from app.services.vector_store_service import VectorStoreService
-
-
 def test_search_returns_similar_chunks(tmp_path) -> None:
     store = VectorStoreService(
         persist_dir=tmp_path / "chroma",
