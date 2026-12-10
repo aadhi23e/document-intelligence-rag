@@ -15,6 +15,8 @@ from app.core.logging_config import configure_logging
 from app.repositories.document_repository import DocumentRepository
 from app.services.document_service import DocumentService
 
+from app.services.embedding_service import EmbeddingService
+from app.services.vector_store_service import VectorStoreService
 
 logger = logging.getLogger(__name__)
 
@@ -110,10 +112,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     repository = DocumentRepository(application_settings.database_path)
     repository.initialize()
 
+    logger.info("Initializing embedding service")
+
+    embedding_service = EmbeddingService(
+        model_name=application_settings.embedding_model_name,
+        device=application_settings.embedding_device,
+        batch_size=application_settings.embedding_batch_size,
+    )
+
+    logger.info("Initializing vector store service")
+
+    vector_store_service = VectorStoreService(
+        persist_dir=application_settings.chroma_persist_dir,
+        collection_name=application_settings.chroma_collection_name,
+    )
+
     application.state.document_service = DocumentService(
         repository=repository,
         upload_dir=application_settings.upload_dir,
         max_upload_size_bytes=application_settings.max_upload_size_bytes,
+        chunk_size_words=application_settings.chunk_size_words,
+        chunk_overlap_words=application_settings.chunk_overlap_words,
+        embedding_service=embedding_service,
+        vector_store_service=vector_store_service,
     )
 
     application.add_exception_handler(
