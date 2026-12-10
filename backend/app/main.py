@@ -1,4 +1,3 @@
-
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -10,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
-from app.api.routes import chat, documents, health, search
+from app.api.routes import chat, documents, health, provider, search
 from app.core.config import Settings, get_settings
 from app.core.exception_handlers import app_exception_handler
 from app.core.exceptions import AppException
@@ -100,9 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             document_repository=repository,
             generation_service=generation_service,
             prompt_service=prompt_service,
-            min_retrieval_similarity=(
-                application_settings.min_retrieval_similarity
-            ),
+            min_retrieval_similarity=(application_settings.min_retrieval_similarity),
             embedding_model_name=application_settings.embedding_model_name,
         )
 
@@ -133,8 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title=application_settings.app_name,
         version=application_settings.app_version,
         description=(
-            "A document intelligence application using "
-            "Retrieval-Augmented Generation."
+            "A document intelligence application using Retrieval-Augmented Generation."
         ),
         lifespan=lifespan,
     )
@@ -176,8 +172,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             duration_ms = (perf_counter() - start_time) * 1000
 
             logger.exception(
-                "request_failed method=%s path=%s "
-                "request_id=%s duration_ms=%.2f",
+                "request_failed method=%s path=%s request_id=%s duration_ms=%.2f",
                 request.method,
                 request.url.path,
                 request_id,
@@ -222,6 +217,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         (documents.router, "Documents"),
         (search.router, "Search"),
         (chat.router, "Chat"),
+        (provider.router, "Provider"),
     ]
 
     for router, tag in routers:

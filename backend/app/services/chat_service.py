@@ -1,4 +1,3 @@
-
 import logging
 import re
 from time import perf_counter
@@ -69,10 +68,7 @@ class ChatService:
         for match in SOURCE_PATTERN.finditer(answer):
             identifiers = match.group(1).split(",")
 
-            source_ids.update(
-                identifier.strip()
-                for identifier in identifiers
-            )
+            source_ids.update(identifier.strip() for identifier in identifiers)
 
         return source_ids
 
@@ -137,9 +133,7 @@ class ChatService:
             document_id=document_id,
         )
 
-        retrieval_duration_ms = (
-            perf_counter() - retrieval_start
-        ) * 1000
+        retrieval_duration_ms = (perf_counter() - retrieval_start) * 1000
 
         retrieved_count = len(retrieved_chunks)
 
@@ -157,8 +151,8 @@ class ChatService:
 
         for index, chunk in enumerate(retrieved_chunks, start=1):
             if chunk.document_id not in document_cache:
-                document_cache[chunk.document_id] = (
-                    self.repository.get(chunk.document_id)
+                document_cache[chunk.document_id] = self.repository.get(
+                    chunk.document_id
                 )
 
             document = document_cache[chunk.document_id]
@@ -199,10 +193,7 @@ class ChatService:
         relevant_count = len(relevant_sources)
 
         # Build the chunk lookup once instead of scanning repeatedly.
-        chunks_by_id = {
-            chunk.chunk_id: chunk
-            for chunk in retrieved_chunks
-        }
+        chunks_by_id = {chunk.chunk_id: chunk for chunk in retrieved_chunks}
 
         context_sources = [
             PromptSource(
@@ -215,18 +206,11 @@ class ChatService:
             if source.chunk_id in chunks_by_id
         ]
 
-        context_source_ids = {
-            source.source_id
-            for source in context_sources
-        }
+        context_source_ids = {source.source_id for source in context_sources}
 
         sources = [
             source.model_copy(
-                update={
-                    "used_in_context": (
-                        source.source_id in context_source_ids
-                    )
-                }
+                update={"used_in_context": (source.source_id in context_source_ids)}
             )
             for source in sources
         ]
@@ -234,8 +218,7 @@ class ChatService:
         context_count = len(context_sources)
 
         logger.info(
-            "chat_context_prepared request_id=%s "
-            "relevant_count=%s context_count=%s",
+            "chat_context_prepared request_id=%s relevant_count=%s context_count=%s",
             request_id,
             relevant_count,
             context_count,
@@ -243,13 +226,10 @@ class ChatService:
 
         # Stage 4: Handle insufficient evidence without calling Gemini.
         if not context_sources:
-            total_duration_ms = (
-                perf_counter() - total_start
-            ) * 1000
+            total_duration_ms = (perf_counter() - total_start) * 1000
 
             logger.info(
-                "chat_generation_skipped request_id=%s "
-                "reason=insufficient_evidence",
+                "chat_generation_skipped request_id=%s reason=insufficient_evidence",
                 request_id,
             )
 
@@ -301,18 +281,13 @@ class ChatService:
 
         generation_result = self.generation_service.generate(prompt)
 
-        generation_duration_ms = (
-            perf_counter() - generation_start
-        ) * 1000
+        generation_duration_ms = (perf_counter() - generation_start) * 1000
 
         # Stage 7: Validate generated citation identifiers.
         valid_source_ids = context_source_ids
 
         cited_source_ids = (
-            self._extract_cited_source_ids(
-                generation_result.answer
-            )
-            & valid_source_ids
+            self._extract_cited_source_ids(generation_result.answer) & valid_source_ids
         )
 
         cleaned_answer = self._clean_invalid_citations(
@@ -345,18 +320,12 @@ class ChatService:
         # Update source citation tracking.
         sources = [
             source.model_copy(
-                update={
-                    "cited_in_answer": (
-                        source.source_id in cited_source_ids
-                    )
-                }
+                update={"cited_in_answer": (source.source_id in cited_source_ids)}
             )
             for source in sources
         ]
 
-        total_duration_ms = (
-            perf_counter() - total_start
-        ) * 1000
+        total_duration_ms = (perf_counter() - total_start) * 1000
 
         logger.info(
             "chat_request_completed request_id=%s "

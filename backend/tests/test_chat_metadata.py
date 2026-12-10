@@ -1,4 +1,3 @@
-
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
@@ -8,6 +7,7 @@ from app.services.chat_service import (
     ChatService,
 )
 from app.services.generation_service import GenerationResult
+from app.services.prompt_service import PromptService
 
 
 def create_chunk(
@@ -33,7 +33,7 @@ def create_service(
 
     repository = Mock()
     repository.get.side_effect = lambda document_id: SimpleNamespace(
-        filename="programming.pdf"
+        filename="programming.pdf",
     )
 
     generation_service = Mock()
@@ -50,8 +50,9 @@ def create_service(
 
     service = ChatService(
         retrieval_service=retrieval_service,
-        repository=repository,
+        document_repository=repository,
         generation_service=generation_service,
+        prompt_service=PromptService(),
         min_retrieval_similarity=0.25,
         embedding_model_name="test-embedding-model",
     )
@@ -60,9 +61,7 @@ def create_service(
 
 
 def test_chat_response_contains_source_traceability() -> None:
-    chunk = create_chunk()
-
-    service, _, _ = create_service([chunk])
+    service, _, _ = create_service([create_chunk()])
 
     response = service.answer(
         query="What is a pure function?",
@@ -104,9 +103,9 @@ def test_chat_response_contains_generation_metadata() -> None:
 
 
 def test_chat_does_not_generate_without_relevant_context() -> None:
-    chunk = create_chunk(similarity=0.10)
-
-    service, _, generation_service = create_service([chunk])
+    service, _, generation_service = create_service(
+        [create_chunk(similarity=0.10)],
+    )
 
     response = service.answer("What is a pure function?")
 
@@ -116,10 +115,7 @@ def test_chat_does_not_generate_without_relevant_context() -> None:
     assert response.sources[0].used_in_context is False
     assert response.sources[0].cited_in_answer is False
 
-    assert response.metadata.generation.status == (
-        "skipped_insufficient_evidence"
-    )
-
+    assert response.metadata.generation.status == "skipped_insufficient_evidence"
     assert response.metadata.grounding.insufficient_evidence is True
 
     generation_service.generate.assert_not_called()
@@ -140,9 +136,7 @@ def test_unknown_citation_is_not_returned() -> None:
 
 def test_uncited_sources_are_not_marked_as_cited() -> None:
     service, _, _ = create_service(
-        [
-            create_chunk(),
-        ],
+        [create_chunk()],
         answer="A pure function has no side effects.",
     )
 

@@ -1,5 +1,6 @@
+
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
+import { ref, nextTick } from 'vue'
 import { chatService } from '@/services/chat.service'
 import type { ChatMetadata, ChatCitation } from '@/types/chat'
 import type { DocumentResponse } from '@/types/document'
@@ -26,25 +27,26 @@ const sending = ref(false)
 const error = ref('')
 const messageContainer = ref<HTMLElement | null>(null)
 
-watch(
-  () => props.selectedDocumentId,
-  () => {
-    // Keep the conversation visible when the retrieval filter changes.
-  },
-)
+function isNearBottom(): boolean {
+  const container = messageContainer.value
 
-async function scrollToBottom() {
+  if (!container) return true
+
+  const distanceFromBottom =
+    container.scrollHeight - container.scrollTop - container.clientHeight
+
+  return distanceFromBottom < 300
+}
+
+async function scrollToBottom(shouldScroll: boolean) {
+  if (!shouldScroll) return
+
   await nextTick()
 
   const container = messageContainer.value
 
   if (container) {
-    const distanceFromBottom =
-      container.scrollHeight - container.scrollTop - container.clientHeight
-
-    if (distanceFromBottom < 300) {
-      container.scrollTop = container.scrollHeight
-    }
+    container.scrollTop = container.scrollHeight
   }
 }
 
@@ -52,6 +54,8 @@ async function sendMessage() {
   const question = query.value.trim()
 
   if (!question || sending.value) return
+
+  const shouldScroll = isNearBottom()
 
   error.value = ''
 
@@ -64,7 +68,7 @@ async function sendMessage() {
   query.value = ''
   sending.value = true
 
-  await scrollToBottom()
+  await scrollToBottom(shouldScroll)
 
   try {
     const response = await chatService.sendMessage({
@@ -85,7 +89,7 @@ async function sendMessage() {
       err instanceof Error ? err.message : 'Unable to generate an answer.'
   } finally {
     sending.value = false
-    await scrollToBottom()
+    await scrollToBottom(shouldScroll)
   }
 }
 
@@ -132,9 +136,15 @@ function clearConversation() {
         </p>
 
         <div class="suggestion-list">
-          <span>Summarize the main ideas</span>
-          <span>Find important definitions</span>
-          <span>Compare key concepts</span>
+          <button @click="query = 'Summarize the main ideas'">
+            Summarize the main ideas
+          </button>
+          <button @click="query = 'Find important definitions'">
+            Find important definitions
+          </button>
+          <button @click="query = 'Compare key concepts'">
+            Compare key concepts
+          </button>
         </div>
       </div>
 
@@ -170,7 +180,7 @@ function clearConversation() {
       </div>
     </div>
 
-    <div v-if="error" class="error-banner">
+    <div v-if="error" class="error-banner chat-error">
       {{ error }}
     </div>
 

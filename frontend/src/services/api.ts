@@ -1,3 +1,4 @@
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
 ).replace(/\/+$/, '')
@@ -60,7 +61,7 @@ async function request<T>(
         }
       }
     } catch {
-      // Keep the default HTTP error message if the response isn't JSON.
+      // Keep the default HTTP error message.
     }
 
     throw new ApiError(message, response.status)
@@ -81,6 +82,16 @@ export const api = {
   post<T>(path: string, body: unknown): Promise<T> {
     return request<T>(path, {
       method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+  },
+
+  put<T>(path: string, body: unknown): Promise<T> {
+    return request<T>(path, {
+      method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
       },

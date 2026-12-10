@@ -1,11 +1,16 @@
+
 <script setup lang="ts">
 import { onMounted, ref, computed } from 'vue'
 import DocumentUpload from '@/components/documents/DocumentUpload.vue'
 import DocumentList from '@/components/documents/DocumentList.vue'
 import ChatPanel from '@/components/chat/ChatPanel.vue'
+import ProviderSettings from '@/components/settings/ProviderSettings.vue'
 import { documentService } from '@/services/document.service'
 import type { DocumentResponse } from '@/types/document'
 
+type WorkspaceView = 'documents' | 'settings'
+
+const currentView = ref<WorkspaceView>('documents')
 const documents = ref<DocumentResponse[]>([])
 const selectedDocumentId = ref<string | null>(null)
 
@@ -33,7 +38,7 @@ async function loadDocuments() {
   }
 }
 
-async function handleUploaded(document: DocumentResponse) {
+function handleUploaded(document: DocumentResponse) {
   documents.value = [
     document,
     ...documents.value.filter((item) => item.id !== document.id),
@@ -95,10 +100,25 @@ onMounted(loadDocuments)
       <div class="sidebar-section">
         <p class="sidebar-label">WORKSPACE</p>
 
-        <div class="sidebar-link sidebar-link-active">
+        <button
+          class="sidebar-link"
+          :class="{ 'sidebar-link-active': currentView === 'documents' }"
+          @click="currentView = 'documents'"
+        >
           <span>▦</span>
           <span>Document workspace</span>
-        </div>
+        </button>
+
+        <p class="sidebar-label settings-nav-label">CONFIGURATION</p>
+
+        <button
+          class="sidebar-link"
+          :class="{ 'sidebar-link-active': currentView === 'settings' }"
+          @click="currentView = 'settings'"
+        >
+          <span>⚙</span>
+          <span>Provider settings</span>
+        </button>
       </div>
 
       <div class="sidebar-bottom">
@@ -122,7 +142,9 @@ onMounted(loadDocuments)
         <div>
           <span class="breadcrumb">Workspace</span>
           <span class="breadcrumb-separator">/</span>
-          <strong>Documents</strong>
+          <strong>
+            {{ currentView === 'documents' ? 'Documents' : 'Settings' }}
+          </strong>
         </div>
 
         <div class="topbar-right">
@@ -130,7 +152,7 @@ onMounted(loadDocuments)
         </div>
       </header>
 
-      <div class="workspace-content">
+      <div v-if="currentView === 'documents'" class="workspace-content">
         <section class="welcome-section">
           <div>
             <p class="eyebrow">DOCUMENT INTELLIGENCE</p>
@@ -197,6 +219,10 @@ onMounted(loadDocuments)
             />
           </section>
         </div>
+      </div>
+
+      <div v-else class="settings-content">
+        <ProviderSettings />
       </div>
     </main>
   </div>

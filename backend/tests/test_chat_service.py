@@ -7,6 +7,7 @@ from app.services.chat_service import (
     UNCITED_ANSWER_FALLBACK,
     ChatService,
 )
+from app.services.generation_service import GenerationResult
 
 
 def create_chunk(similarity: float = 0.8) -> RetrievedChunk:
@@ -21,6 +22,20 @@ def create_chunk(similarity: float = 0.8) -> RetrievedChunk:
     )
 
 
+def create_generation_result(
+    answer: str = "RAG combines retrieval with generation [S1].",
+) -> GenerationResult:
+    return GenerationResult(
+        answer=answer,
+        provider="google",
+        model="gemini-test-model",
+        input_tokens=100,
+        output_tokens=50,
+        total_tokens=150,
+        finish_reason="STOP",
+    )
+
+
 def create_service(
     chunks: list[RetrievedChunk],
 ) -> tuple[ChatService, Mock, Mock, Mock, Mock]:
@@ -28,9 +43,8 @@ def create_service(
     retrieval_service.search.return_value = chunks
 
     generation_service = Mock()
-    generation_service.generate.return_value = (
-        "RAG combines retrieval with generation [S1]."
-    )
+    generation_service.model_name = "gemini-test-model"
+    generation_service.generate.return_value = create_generation_result()
 
     prompt_service = Mock()
     prompt_service.build_prompt.return_value = "Test prompt"
@@ -42,10 +56,11 @@ def create_service(
 
     service = ChatService(
         retrieval_service=retrieval_service,
+        document_repository=document_repository,
         generation_service=generation_service,
         prompt_service=prompt_service,
-        document_repository=document_repository,
         min_retrieval_similarity=0.25,
+        embedding_model_name="test-embedding-model",
     )
 
     return (
@@ -63,7 +78,7 @@ def test_answer_returns_valid_citation() -> None:
 
     response = service.answer("What is RAG?")
 
-    assert response.answer == ("RAG combines retrieval with generation [S1].")
+    assert response.answer == "RAG combines retrieval with generation [S1]."
     assert response.retrieved_count == 1
     assert len(response.citations) == 1
     assert response.citations[0].source_id == "S1"
@@ -81,7 +96,7 @@ def test_answer_skips_generation_when_no_chunks_are_relevant() -> None:
 
     assert response.answer == INSUFFICIENT_EVIDENCE_ANSWER
     assert response.citations == []
-    assert response.retrieved_count == 0
+    assert response.retrieved_count == 1
 
     generation_service.generate.assert_not_called()
 
@@ -102,7 +117,9 @@ def test_answer_rejects_uncited_generation() -> None:
     chunk = create_chunk()
     service, _, generation_service, _, _ = create_service([chunk])
 
-    generation_service.generate.return_value = "RAG combines retrieval with generation."
+    generation_service.generate.return_value = create_generation_result(
+        answer="RAG combines retrieval with generation.",
+    )
 
     response = service.answer("What is RAG?")
 
@@ -114,8 +131,11 @@ def test_answer_removes_unknown_citation_ids() -> None:
     chunk = create_chunk()
     service, _, generation_service, _, _ = create_service([chunk])
 
-    generation_service.generate.return_value = (
-        "RAG uses retrieved context [S1]. This extra claim has no valid source [S99]."
+    generation_service.generate.return_value = create_generation_result(
+        answer=(
+            "RAG uses retrieved context [S1]. "
+            "This extra claim has no valid source [S99]."
+        ),
     )
 
     response = service.answer("What is RAG?")
@@ -127,7 +147,9 @@ def test_answer_removes_unknown_citation_ids() -> None:
 
 def test_answer_ignores_stale_document_vectors() -> None:
     chunk = create_chunk()
-    service, _, generation_service, _, document_repository = create_service([chunk])
+    service, _, generation_service, _, document_repository = create_service(
+        [chunk],
+    )
 
     document_repository.get.return_value = None
 
@@ -135,6 +157,8 @@ def test_answer_ignores_stale_document_vectors() -> None:
 
     assert response.answer == INSUFFICIENT_EVIDENCE_ANSWER
     assert response.citations == []
+    assert response.retrieved_count == 1
+
     generation_service.generate.assert_not_called()
 
 
@@ -155,118 +179,3 @@ def test_answer_passes_document_filter_to_retrieval() -> None:
         top_k=3,
         document_id=document_id,
     )
-
-
-# from uuid import uuid4
-# from unittest.mock import MagicMock
-
-# from app.schemas.retrieval import RetrievedChunk
-# from app.services.chat_service import ChatService
-# from app.services.prompt_service import PromptService
-
-
-# def test_chat_returns_answer_with_valid_citation() -> None:
-#     document_id = uuid4()
-
-#     chunk = RetrievedChunk(
-#         chunk_id=f"{document_id}:0",
-#         document_id=document_id,
-#         chunk_index=0,
-#         page_number=1,
-#         text="The document identifies three main findings.",
-#         distance=0.1,
-#         similarity=0.9,
-#     )
-
-#     retrieval_service = MagicMock()
-#     retrieval_service.search.return_value = [chunk]
-
-#     generation_service = MagicMock()
-#     generation_service.generate.return_value = (
-#         "The document identifies three main findings [S1]."
-#     )
-
-#     repository = MagicMock()
-#     repository.get.return_value = MagicMock(filename="research.pdf")
-
-#     service = ChatService(
-#         retrieval_service=retrieval_service,
-#         generation_service=generation_service,
-#         prompt_service=PromptService(),
-#         document_repository=repository,
-#     )
-
-#     response = service.answer(
-#         query="What are the findings?",
-#         top_k=5,
-#     )
-
-#     assert response.retrieved_count == 1
-#     assert len(response.citations) == 1
-#     assert response.citations[0].source_id == "S1"
-#     assert response.citations[0].filename == "research.pdf"
-#     assert response.citations[0].page_number == 1
-#     assert "[S1]" in response.answer
-
-
-# def test_chat_returns_message_when_no_chunks_found() -> None:
-#     retrieval_service = MagicMock()
-#     retrieval_service.search.return_value = []
-
-#     generation_service = MagicMock()
-#     repository = MagicMock()
-
-#     service = ChatService(
-#         retrieval_service=retrieval_service,
-#         generation_service=generation_service,
-#         prompt_service=PromptService(),
-#         document_repository=repository,
-#     )
-
-#     response = service.answer(
-#         query="What are the findings?",
-#     )
-
-#     assert response.retrieved_count == 0
-#     assert response.citations == []
-#     assert "couldn't find relevant information" in response.answer
-#     generation_service.generate.assert_not_called()
-
-
-# def test_chat_removes_unknown_citation_ids() -> None:
-#     document_id = uuid4()
-
-#     chunk = RetrievedChunk(
-#         chunk_id=f"{document_id}:0",
-#         document_id=document_id,
-#         chunk_index=0,
-#         page_number=2,
-#         text="The report describes the project results.",
-#         distance=0.2,
-#         similarity=0.8,
-#     )
-
-#     retrieval_service = MagicMock()
-#     retrieval_service.search.return_value = [chunk]
-
-#     generation_service = MagicMock()
-#     generation_service.generate.return_value = (
-#         "The report describes the results [S1]. "
-#         "Another claim has no valid source [S99]."
-#     )
-
-#     repository = MagicMock()
-#     repository.get.return_value = MagicMock(filename="report.pdf")
-
-#     service = ChatService(
-#         retrieval_service=retrieval_service,
-#         generation_service=generation_service,
-#         prompt_service=PromptService(),
-#         document_repository=repository,
-#     )
-
-#     response = service.answer("Summarize the report.")
-
-#     assert len(response.citations) == 1
-#     assert response.citations[0].source_id == "S1"
-#     assert "[S99]" not in response.answer
