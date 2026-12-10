@@ -1,7 +1,7 @@
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 from uuid import UUID
-from collections.abc import Mapping
 
 import chromadb
 import numpy as np

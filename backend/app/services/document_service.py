@@ -182,7 +182,10 @@ class DocumentService:
             raise
 
         logger.info(
-            "document_chunking_completed document_id=%s chunk_count=%s duration_ms=%.2f",
+            (
+                "document_chunking_completed"
+                "document_id=%s chunk_count=%s duration_ms=%.2f"
+            ),
             document_id,
             len(chunks),
             (perf_counter() - chunking_start) * 1000,
@@ -217,7 +220,8 @@ class DocumentService:
             )
 
         logger.info(
-            "document_embedding_completed document_id=%s vector_count=%s duration_ms=%.2f",
+            "document_embedding_completed"
+            "document_id=%s vector_count=%s duration_ms=%.2f",
             document_id,
             len(embeddings),
             (perf_counter() - embedding_start) * 1000,

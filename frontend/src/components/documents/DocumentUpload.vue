@@ -36,12 +36,12 @@ async function uploadFile() {
   error.value = ''
 
   try {
-    const document = await documentService.upload(selectedFile.value)
+    const uploadedDocument = await documentService.upload(selectedFile.value)
 
-    emit('uploaded', document)
+    emit('uploaded', uploadedDocument)
     selectedFile.value = null
 
-    const input = document.querySelector<HTMLInputElement>(
+    const input = window.document.querySelector<HTMLInputElement>(
       '#document-file',
     )
 

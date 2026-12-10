@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-
 PROMPT_VERSION = "v2"
 
 

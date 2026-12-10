@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass
 from threading import RLock
+from typing import TypedDict
 
 from google import genai
 from google.genai import types
@@ -34,6 +35,14 @@ class GenerationResult:
     finish_reason: str | None = None
 
 
+class ProviderStatus(TypedDict):
+    """Safe provider configuration information."""
+
+    provider: str
+    configured: bool
+    model_name: str
+
+
 class GeminiGenerationService:
     """Generate answers using Google's Gemini API."""
 
@@ -58,7 +67,7 @@ class GeminiGenerationService:
         with self._lock:
             return self._model_name
 
-    def get_status(self) -> dict[str, str | bool]:
+    def get_status(self) -> ProviderStatus:
         """Return safe provider configuration information."""
 
         with self._lock:

@@ -5,10 +5,10 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.services.generation_service import (
+    GeminiGenerationService,
     GenerationError,
     GenerationNotConfiguredError,
     GenerationResult,
-    GeminiGenerationService,
 )
 
 
